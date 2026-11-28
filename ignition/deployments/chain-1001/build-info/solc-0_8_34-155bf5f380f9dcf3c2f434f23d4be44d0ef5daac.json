@@ -1,0 +1,52 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-155bf5f380f9dcf3c2f434f23d4be44d0ef5daac",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.17.0"
+  },
+  "userSourceNameMap": {
+    "contracts/MyToken.sol": "project/contracts/MyToken.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/ManagedAccess.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.34;\n\nabstract contract ManagedAccess {\n    address public owner;\n    address public manager;\n\n    constructor(address _owner, address _manager) {\n        owner = _owner;\n        manager = _manager;\n    }\n\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"You are not authorized\");\n        _;\n    }\n\n    modifier onlyManager() {\n        require(msg.sender == manager, \"You are not authorized to manage this contract\");\n        _;\n    }\n}\n"
+      },
+      "project/contracts/MyToken.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.34;\n\nimport \"./ManagedAccess.sol\";\n\ncontract MyToken is ManagedAccess {\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 value\n    );\n\n    event Approval(\n        address indexed spender,\n        uint256 amount\n    );\n\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n\n    uint256 public totalSupply;\n\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n\n    constructor(\n        string memory _name,\n        string memory _symbol,\n        uint8 _decimal,\n        uint256 _amount\n    ) ManagedAccess(msg.sender, msg.sender) {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimal;\n        \n        _mint(\n            _amount * 10 ** uint256(decimals),\n            msg.sender\n        );\n    }\n\n    function transfer(uint256 amount, address to) external {\n        require(\n            balanceOf[msg.sender] >= amount, \n            \"insufficient balanace\"\n        );\n\n        balanceOf[msg.sender] -= amount;\n        balanceOf[to] += amount;\n\n        emit Transfer(msg.sender, to, amount);\n    }\n\n    function approve(address spender, uint256 amount) external {\n        allowance[msg.sender][spender] = amount;\n\n        emit Approval(spender, amount);\n    }\n\n    function transferFrom(\n        address from,\n        address to,\n        uint256 amount\n    ) external {\n        address spender = msg.sender;\n\n        require(allowance[from][spender] >= amount, \"insufficient allowance\");\n\n        allowance[from][spender] -= amount;\n        balanceOf[from] -= amount;\n        balanceOf[to] += amount;\n\n        emit Transfer(from, to, amount);\n    }\n    function faucet(uint256 amount) external {\n        _mint(amount, msg.sender);\n    }\n\n    function mint(uint256 amount, address to) external onlyManager {\n        _mint(amount, to);\n    }\n\n    function setManager(address _manager) external onlyOwner {\n        manager = _manager;\n    }\n\n    function _mint(uint256 amount, address to) internal {\n        totalSupply += amount;\n        balanceOf[to] += amount;\n    }\n}"
+      }
+    }
+  }
+}

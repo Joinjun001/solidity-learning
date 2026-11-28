@@ -33,7 +33,7 @@ contract MyToken is ManagedAccess {
         name = _name;
         symbol = _symbol;
         decimals = _decimal;
-
+        
         _mint(
             _amount * 10 ** uint256(decimals),
             msg.sender
@@ -72,6 +72,9 @@ contract MyToken is ManagedAccess {
         balanceOf[to] += amount;
 
         emit Transfer(from, to, amount);
+    }
+    function faucet(uint256 amount) external {
+        _mint(amount, msg.sender);
     }
 
     function mint(uint256 amount, address to) external onlyManager {

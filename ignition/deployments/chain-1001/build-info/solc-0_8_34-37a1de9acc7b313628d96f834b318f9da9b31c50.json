@@ -1,0 +1,52 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-37a1de9acc7b313628d96f834b318f9da9b31c50",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.17.0"
+  },
+  "userSourceNameMap": {
+    "contracts/TinyBank.sol": "project/contracts/TinyBank.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/MultiManagedAccess.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.34;\n\nabstract contract MultiManagedAccess {\n    uint256 constant MIN_MANAGERS = 3;\n\n    address public owner;\n    address[] public managers;\n    mapping(address => bool) public isManager;\n    mapping(address => bool) public confirmed;\n\n    constructor(address _owner, address[] memory _managers) {\n        require(_managers.length >= MIN_MANAGERS, \"At least 3 managers required\");\n        owner = _owner;\n        for (uint256 i = 0; i < _managers.length; i++) {\n            require(!isManager[_managers[i]], \"Duplicate manager\");\n            managers.push(_managers[i]);\n            isManager[_managers[i]] = true;\n        }\n    }\n\n    modifier onlyManager() {\n        require(isManager[msg.sender], \"You are not a manager\");\n        _;\n    }\n\n    modifier onlyAllConfirmed() {\n        require(isManager[msg.sender], \"You are not a manager\");\n        require(allConfirmed(), \"Not all confirmed yet\");\n        reset();\n        _;\n    }\n\n    function confirm() external onlyManager {\n        confirmed[msg.sender] = true;\n    }\n\n    function allConfirmed() internal view returns (bool) {\n        for (uint256 i = 0; i < managers.length; i++) {\n            if (!confirmed[managers[i]]) {\n                return false;\n            }\n        }\n        return true;\n    }\n\n    function reset() internal {\n        for (uint256 i = 0; i < managers.length; i++) {\n            confirmed[managers[i]] = false;\n        }\n    }\n}\n"
+      },
+      "project/contracts/TinyBank.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.34;\n\nimport \"./MultiManagedAccess.sol\";\n\ninterface IMyToken {\n    function transfer(uint256 amount, address to) external;\n\n    function transferFrom(address from, address to, uint256 amount) external;\n\n    function mint(uint256 amount, address owner) external;\n}\n\ncontract TinyBank is MultiManagedAccess {\n    event Staked(address from, uint256 amount);\n    event Withdraw(uint256 amount, address to);\n\n    IMyToken public stakingToken;\n\n    mapping(address => uint256) public lastClaimedBlock;\n\n    uint256 defaultRewardPerBlock = 1 * 10 ** 18;\n    uint256 rewardPerBlock;\n\n    mapping(address => uint256) public staked;\n    uint256 public totalStaked;\n\n    constructor(\n        IMyToken _stakingToken,\n        address[] memory _managers\n    ) MultiManagedAccess(msg.sender, _managers) {\n        stakingToken = _stakingToken;\n        rewardPerBlock = defaultRewardPerBlock;\n    }\n\n    modifier updateReward(address to) {\n        if (staked[to] > 0) {\n            uint256 blocks = block.number - lastClaimedBlock[to];\n            uint256 reward = (blocks * rewardPerBlock * staked[to]) / totalStaked;\n            stakingToken.mint(reward, to);\n        }\n        lastClaimedBlock[to] = block.number;\n        _;\n    }\n\n    function currentReward(address to) external view returns (uint256) {\n        if (staked[to] > 0) {\n            uint256 blocks = block.number - lastClaimedBlock[to];\n            return (blocks * rewardPerBlock * staked[to]) / totalStaked;\n        } else {\n            return 0;\n        }\n    }\n\n    function setRewardPerBlock(uint256 _amount) external onlyAllConfirmed {\n        rewardPerBlock = _amount;\n    }\n\n    function stake(uint256 _amount) external updateReward(msg.sender) {\n        require(_amount >= 0, \"cannot stake 0 amount\");\n        stakingToken.transferFrom(msg.sender, address(this), _amount);\n        staked[msg.sender] += _amount;\n        totalStaked += _amount;\n        emit Staked(msg.sender, _amount);\n    }\n\n    function withdraw(uint256 _amount) external updateReward(msg.sender) {\n        require(staked[msg.sender] >= _amount, \"insufficient staked token\");\n        stakingToken.transfer(_amount, msg.sender);\n        staked[msg.sender] -= _amount;\n        totalStaked -= _amount;\n        emit Withdraw(_amount, msg.sender);\n    }\n}\n"
+      }
+    }
+  }
+}
