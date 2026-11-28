@@ -89,6 +89,29 @@ describe("TinyBank", () => {
     });
   });
 
+  describe("currentReward", () => {
+    it("should return 0 when nothing is staked", async () => {
+      expect(await tinyBankC.currentReward(signers[0].address)).equal(0);
+    });
+
+    it("should return pending reward without claiming it", async () => {
+      const signer0 = signers[0];
+      const stakingAmount = ethers.parseUnits("50", DECIMALS);
+      await myTokenC.approve(await tinyBankC.getAddress(), stakingAmount);
+      await tinyBankC.stake(stakingAmount);
+
+      const BLOCKS = 5n;
+      const transferAmount = ethers.parseUnits("1", DECIMALS);
+      for (var i = 0; i < BLOCKS; i++) {
+        await myTokenC.transfer(transferAmount, signer0.address);
+      }
+
+      expect(await tinyBankC.currentReward(signer0.address)).equal(
+        ethers.parseUnits(BLOCKS.toString(), DECIMALS)
+      );
+    });
+  });
+
   describe("Multi Manager", () => {
     it("should register at least 3 managers", async () => {
       for (const manager of managers) {

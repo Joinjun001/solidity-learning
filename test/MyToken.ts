@@ -40,4 +40,23 @@ describe("My Token", function () {
       ethers.parseUnits((mintingAmount - 1n).toString(),decimals)
     );
   });
+
+  it("faucet should mint tokens to the caller", async function () {
+    const [signer0, signer1] = await ethers.getSigners();
+
+    const myTokenC = await ethers.deployContract("MyToken", [
+      "My Token",
+      "MT",
+      decimals,
+      mintingAmount,
+    ]);
+
+    const amount = ethers.parseUnits("100", decimals);
+    await myTokenC.connect(signer1).faucet(amount);
+
+    expect(await myTokenC.balanceOf(signer1.address)).to.equal(amount);
+    expect(await myTokenC.totalSupply()).to.equal(
+      ethers.parseUnits((mintingAmount + 100n).toString(), decimals)
+    );
+  });
 });
